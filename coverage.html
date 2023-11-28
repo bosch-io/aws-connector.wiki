@@ -1,0 +1,955 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>config: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/eclipse-kanto/aws-connector/config/settings.go (100.0%)</option>
+				
+				<option value="file1">github.com/eclipse-kanto/aws-connector/flags/flags.go (100.0%)</option>
+				
+				<option value="file2">github.com/eclipse-kanto/aws-connector/routing/bus/commands_bus.go (100.0%)</option>
+				
+				<option value="file3">github.com/eclipse-kanto/aws-connector/routing/bus/message_bus.go (100.0%)</option>
+				
+				<option value="file4">github.com/eclipse-kanto/aws-connector/routing/message/handlers/passthrough/device_handler.go (99.4%)</option>
+				
+				<option value="file5">github.com/eclipse-kanto/aws-connector/routing/message/handlers/state/shadow_state_handler.go (100.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">// Copyright (c) 2023 Contributors to the Eclipse Foundation
+//
+// See the NOTICE file(s) distributed with this work for additional
+// information regarding copyright ownership.
+//
+// This program and the accompanying materials are made available under the
+// terms of the Eclipse Public License 2.0 which is available at
+// https://www.eclipse.org/legal/epl-2.0, or the Apache License, Version 2.0
+// which is available at https://www.apache.org/licenses/LICENSE-2.0.
+//
+// SPDX-License-Identifier: EPL-2.0 OR Apache-2.0
+
+package config
+
+import (
+        "crypto/x509"
+        "encoding/pem"
+        "os"
+        "regexp"
+        "strings"
+
+        "github.com/eclipse-kanto/suite-connector/config"
+        "github.com/eclipse-kanto/suite-connector/logger"
+        suiteUtil "github.com/eclipse-kanto/suite-connector/util"
+        "github.com/pkg/errors"
+)
+
+// CloudSettings represents all configurable data that is used to setup the cloud connector.
+type CloudSettings struct {
+        config.LocalConnectionSettings
+        config.HubConnectionSettings
+        logger.LogSettings
+        MessageFilterSettings
+}
+
+// MessageFilterSettings represents all configurable filters.
+type MessageFilterSettings struct {
+        TopicFilter          string             `json:"topicFilter"`
+        TopicFilterRegexp    *regexp.Regexp     `json:"-"`
+        PayloadFilters       PayloadFiltersType `json:"payloadFilters"`
+        PayloadFiltersRegexp []*regexp.Regexp   `json:"-"`
+}
+
+// PayloadFiltersType represents payload filters.
+type PayloadFiltersType []string
+
+func (v *PayloadFiltersType) String() string <span class="cov8" title="1">{
+        if len(*v) &gt; 0 </span><span class="cov8" title="1">{
+                return "['" + strings.Join(*v, "', '") + "']"
+        }</span>
+        <span class="cov8" title="1">return "[]"</span>
+}
+
+// Set additional payload filter.
+func (v *PayloadFiltersType) Set(value string) error <span class="cov8" title="1">{
+        *v = append(*v, value)
+        return nil
+}</span>
+
+// Get payload filters.
+func (v *PayloadFiltersType) Get() interface{} <span class="cov8" title="1">{
+        return v
+}</span>
+
+// DefaultSettings returns the AWS connector default settings.
+func DefaultSettings() *CloudSettings <span class="cov8" title="1">{
+        def := config.DefaultSettings()
+        defSettings := &amp;CloudSettings{
+                LocalConnectionSettings: def.LocalConnectionSettings,
+                HubConnectionSettings:   def.HubConnectionSettings,
+                LogSettings:             def.LogSettings,
+        }
+        defSettings.CACert = "aws.crt"
+        defSettings.Address = ""
+        defSettings.TenantID = "default-tenant-id"
+        defSettings.LogFile = "logs/aws-connector.log"
+        defSettings.TopicFilter = ""
+        return defSettings
+}</span>
+
+// ReadDeviceID reads device id from PEM encoded certificate.
+func (settings *CloudSettings) ReadDeviceID() error <span class="cov8" title="1">{
+        raw, err := os.ReadFile(settings.Cert)
+        if err != nil </span><span class="cov8" title="1">{
+                return err
+        }</span>
+
+        <span class="cov8" title="1">block, _ := pem.Decode(raw)
+        if block == nil </span><span class="cov8" title="1">{
+                return errors.New("empty device certificate file content")
+        }</span>
+
+        <span class="cov8" title="1">cert, err := x509.ParseCertificate(block.Bytes)
+        if err != nil || cert == nil </span><span class="cov8" title="1">{
+                return errors.Wrap(err, "error on parsing the device certificate")
+        }</span>
+
+        <span class="cov8" title="1">settings.DeviceID = cert.Subject.CommonName
+        return nil</span>
+}
+
+// CompileFilters prepare regex filters.
+func (settings *CloudSettings) CompileFilters() error <span class="cov8" title="1">{
+        if len(settings.TopicFilter) &gt; 0 </span><span class="cov8" title="1">{
+                if exp, err := regexp.Compile(settings.TopicFilter); err == nil </span><span class="cov8" title="1">{
+                        settings.TopicFilterRegexp = exp
+                }</span> else<span class="cov8" title="1"> {
+                        return err
+                }</span>
+        }
+        <span class="cov8" title="1">for _, v := range settings.PayloadFilters </span><span class="cov8" title="1">{
+                if exp, err := regexp.Compile(v); err == nil </span><span class="cov8" title="1">{
+                        settings.PayloadFiltersRegexp = append(settings.PayloadFiltersRegexp, exp)
+                }</span> else<span class="cov8" title="1"> {
+                        return err
+                }</span>
+        }
+        <span class="cov8" title="1">return nil</span>
+}
+
+// Validate validates the settings.
+func (settings *CloudSettings) Validate() error <span class="cov8" title="1">{
+        if err := settings.LocalConnectionSettings.Validate(); err != nil </span><span class="cov8" title="1">{
+                return err
+        }</span>
+
+        <span class="cov8" title="1">if err := settings.HubConnectionSettings.Validate(); err != nil </span><span class="cov8" title="1">{
+                return err
+        }</span>
+
+        <span class="cov8" title="1">if err := settings.LogSettings.Validate(); err != nil </span><span class="cov8" title="1">{
+                return err
+        }</span>
+
+        <span class="cov8" title="1">if len(settings.CACert) &gt; 0 &amp;&amp; !suiteUtil.FileExists(settings.CACert) </span><span class="cov8" title="1">{
+                return errors.New("failed to read CA certificates file")
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">// Copyright (c) 2023 Contributors to the Eclipse Foundation
+//
+// See the NOTICE file(s) distributed with this work for additional
+// information regarding copyright ownership.
+//
+// This program and the accompanying materials are made available under the
+// terms of the Eclipse Public License 2.0 which is available at
+// https://www.eclipse.org/legal/epl-2.0, or the Apache License, Version 2.0
+// which is available at https://www.apache.org/licenses/LICENSE-2.0.
+//
+// SPDX-License-Identifier: EPL-2.0 OR Apache-2.0
+
+package flags
+
+import (
+        "flag"
+
+        "github.com/eclipse-kanto/aws-connector/config"
+
+        "github.com/eclipse-kanto/suite-connector/flags"
+)
+
+// Add the cloud connector flags and uses the given settings structure to store the values of the flags.
+func Add(f *flag.FlagSet, settings *config.CloudSettings) <span class="cov8" title="1">{
+        def := config.DefaultSettings()
+        flags.AddLocalBroker(f, &amp;settings.LocalConnectionSettings, &amp;def.LocalConnectionSettings)
+        flags.AddTLS(f, &amp;settings.TLSSettings, &amp;def.TLSSettings)
+        flags.AddLog(f, &amp;settings.LogSettings, &amp;def.LogSettings)
+
+        f.Var(flags.NewURLV(&amp;settings.Address, def.Address), "address", "Remote endpoint `url`")
+        f.StringVar(&amp;settings.ClientID, "clientId", def.ClientID, "Remote client `ID`")
+        f.StringVar(&amp;settings.TenantID, "tenantId", def.TenantID, "Tenant `ID`")
+        f.StringVar(&amp;settings.TopicFilter, "topicFilter", def.TopicFilter, "Regex filter used to block incoming messages by their topic")
+        f.Var(&amp;settings.PayloadFilters, "payloadFilters", "Regex filters used to exclude parts of the incoming messages payload")
+}</span>
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">// Copyright (c) 2023 Contributors to the Eclipse Foundation
+//
+// See the NOTICE file(s) distributed with this work for additional
+// information regarding copyright ownership.
+//
+// This program and the accompanying materials are made available under the
+// terms of the Eclipse Public License 2.0 which is available at
+// https://www.eclipse.org/legal/epl-2.0, or the Apache License, Version 2.0
+// which is available at https://www.apache.org/licenses/LICENSE-2.0.
+//
+// SPDX-License-Identifier: EPL-2.0 OR Apache-2.0
+
+package bus
+
+import (
+        "encoding/json"
+        "fmt"
+        "strings"
+
+        "github.com/ThreeDotsLabs/watermill/message"
+        "github.com/eclipse-kanto/suite-connector/cache"
+        "github.com/eclipse-kanto/suite-connector/connector"
+        "github.com/eclipse-kanto/suite-connector/routing"
+        "github.com/eclipse/ditto-clients-golang/protocol"
+)
+
+const (
+        handlerName = "passthrough_commands_request_handler"
+        topics      = "command//+/req/#,cmd//+/q/#"
+)
+
+// CommandsReqBus creates the commands request bus.
+func CommandsReqBus(router *message.Router,
+        pub message.Publisher,
+        sub message.Subscriber,
+        reqCache *cache.Cache,
+        deviceID string,
+) *message.Handler <span class="cov8" title="1">{
+        handler := filter(deviceID, routing.NewCommandRequestHandler(reqCache, deviceID))
+        return router.AddHandler(handlerName, topics, sub, connector.TopicEmpty, pub, handler)
+}</span>
+
+// filter creates middleware handler which filter all messages not assosiated with provided deviceId.
+func filter(deviceID string, h message.HandlerFunc) message.HandlerFunc <span class="cov8" title="1">{
+        return func(msg *message.Message) ([]*message.Message, error) </span><span class="cov8" title="1">{
+                env := &amp;protocol.Envelope{Headers: protocol.NewHeaders()}
+                if err := json.Unmarshal(msg.Payload, &amp;env); err == nil </span><span class="cov8" title="1">{
+                        id := fmt.Sprintf("%s:%s", env.Topic.Namespace, env.Topic.EntityName)
+                        if id == deviceID || strings.HasPrefix(id, deviceID+":") </span><span class="cov8" title="1">{
+                                return h(msg)
+                        }</span>
+                }
+                <span class="cov8" title="1">return []*message.Message{}, nil</span>
+        }
+}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">// Copyright (c) 2023 Contributors to the Eclipse Foundation
+//
+// See the NOTICE file(s) distributed with this work for additional
+// information regarding copyright ownership.
+//
+// This program and the accompanying materials are made available under the
+// terms of the Eclipse Public License 2.0 which is available at
+// https://www.eclipse.org/legal/epl-2.0, or the Apache License, Version 2.0
+// which is available at https://www.apache.org/licenses/LICENSE-2.0.
+//
+// SPDX-License-Identifier: EPL-2.0 OR Apache-2.0
+
+package bus
+
+import (
+        "github.com/eclipse-kanto/aws-connector/config"
+        "github.com/eclipse-kanto/aws-connector/routing/message/handlers"
+
+        "github.com/ThreeDotsLabs/watermill"
+        "github.com/ThreeDotsLabs/watermill/message"
+        "github.com/eclipse-kanto/suite-connector/connector"
+)
+
+// MessageBus creates the message bus for processing &amp; forwarding the messages from the Subscriber to the Publisher.
+func MessageBus(router *message.Router,
+        pub message.Publisher,
+        sub message.Subscriber,
+        settings *config.CloudSettings,
+        handlers []handlers.MessageHandler,
+) <span class="cov8" title="1">{
+        for _, handler := range handlers </span><span class="cov8" title="1">{
+                if err := handler.Init(settings, router.Logger()); err != nil </span><span class="cov8" title="1">{
+                        logFields := watermill.LogFields{"handler_name": handler.Name()}
+                        router.Logger().Error("skipping handler that cannot be initialized", err, logFields)
+                        continue</span>
+                }
+                <span class="cov8" title="1">topics := handler.Topics()
+                if len(topics) == 0 </span><span class="cov8" title="1">{
+                        logFields := watermill.LogFields{"handler_name": handler.Name()}
+                        router.Logger().Error("skipping handler without any topics", nil, logFields)
+                        continue</span>
+                }
+                <span class="cov8" title="1">router.AddHandler(handler.Name(), topics, sub, connector.TopicEmpty, pub, handler.HandleMessage)</span>
+        }
+}
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">// Copyright (c) 2023 Contributors to the Eclipse Foundation
+//
+// See the NOTICE file(s) distributed with this work for additional
+// information regarding copyright ownership.
+//
+// This program and the accompanying materials are made available under the
+// terms of the Eclipse Public License 2.0 which is available at
+// https://www.eclipse.org/legal/epl-2.0, or the Apache License, Version 2.0
+// which is available at https://www.apache.org/licenses/LICENSE-2.0.
+//
+// SPDX-License-Identifier: EPL-2.0 OR Apache-2.0
+
+package passthrough
+
+import (
+        "encoding/json"
+        "fmt"
+        "regexp"
+        "strings"
+
+        "github.com/eclipse-kanto/aws-connector/config"
+        "github.com/eclipse-kanto/aws-connector/routing/message/handlers"
+
+        "github.com/ThreeDotsLabs/watermill"
+        "github.com/ThreeDotsLabs/watermill/message"
+        "github.com/eclipse-kanto/suite-connector/connector"
+        "github.com/eclipse-kanto/suite-connector/routing"
+        "github.com/eclipse/ditto-clients-golang/protocol"
+)
+
+const (
+        deviceHandlerName = "passthrough_device_handler"
+        topicsLocal       = "event/#,e/#,telemetry/#,t/#"
+
+        valueAttributesTag = "attributes"
+        valueFeaturesTag   = "features"
+        valuePropertiesTag = "properties"
+        valueDefinitionTag = "definition"
+        valueStateTag      = "state"
+        valueReportedTag   = "reported"
+
+        // Used to update attributes of root thing.
+        topicRootShadow = "$aws/things/%s/shadow/%s"
+        // Used to update feature of root thing or attributes of child thing.
+        topicNamedShadow = "$aws/things/%s/shadow/name/%s/%s"
+
+        topicUpdate = "update"
+        topicDelete = "delete"
+)
+
+type deviceHandler struct {
+        tenantID          string
+        deviceID          string
+        payloadFilters    []*regexp.Regexp
+        topicFilter       *regexp.Regexp
+        logger            watermill.LoggerAdapter
+        defaultHandler    message.HandlerFunc
+        shadowStateHolder ShadowStateHolder
+}
+
+// CreateDefaultDeviceHandler instantiates a new passthrough handler that forwards messages received from local message broker on event and telemetry topics as device-to-cloud messages.
+func CreateDefaultDeviceHandler(shadowStateHolder ShadowStateHolder) handlers.MessageHandler <span class="cov8" title="1">{
+        return &amp;deviceHandler{shadowStateHolder: shadowStateHolder}
+}</span>
+
+// Init gets the device ID that is needed for the message forwarding towards AWS IoT Hub.
+func (h *deviceHandler) Init(settings *config.CloudSettings, logger watermill.LoggerAdapter) error <span class="cov8" title="1">{
+        h.tenantID = settings.TenantID
+        h.deviceID = settings.DeviceID
+        h.payloadFilters = settings.PayloadFiltersRegexp
+        h.topicFilter = settings.TopicFilterRegexp
+        h.logger = logger
+        h.defaultHandler = routing.AddTimestamp(routing.NewEventsHandler("", h.tenantID, h.deviceID))
+        return nil
+}</span>
+
+// Name returns the message handler name.
+func (h *deviceHandler) Name() string <span class="cov8" title="1">{
+        return deviceHandlerName
+}</span>
+
+// Topics returns the configurable list of topics that are used for subscription.
+func (h *deviceHandler) Topics() string <span class="cov8" title="1">{
+        return topicsLocal
+}</span>
+
+// Debug writes a debug entry to the log with included handler name.
+func (h *deviceHandler) Debug(msg string, fields map[string]interface{}) <span class="cov8" title="1">{
+        logFields := watermill.LogFields{"handler_name": h.Name()}
+        for k, v := range fields </span><span class="cov8" title="1">{
+                logFields[k] = v
+        }</span>
+        <span class="cov8" title="1">h.logger.Debug(msg, logFields)</span>
+}
+
+// HandleMessage creates a new message with the same payload as the incoming message and sets the correct topic so that the message can be forwarded to AWS IoT Hub
+func (h *deviceHandler) HandleMessage(msg *message.Message) ([]*message.Message, error) <span class="cov8" title="1">{
+        h.Debug("Handle message", map[string]interface{}{"payload": string(msg.Payload)})
+        // Parse message payload (JSON)
+        env := &amp;protocol.Envelope{Headers: protocol.NewHeaders()}
+        if err := json.Unmarshal(msg.Payload, &amp;env); err == nil </span><span class="cov8" title="1">{
+                // Convert incoming message to shadow messages (if needed)
+                if messages, ok := h.toShadowMessages(env); ok </span><span class="cov8" title="1">{
+                        return messages, nil
+                }</span>
+        }
+        <span class="cov8" title="1">return h.defaultHandler(msg)</span>
+}
+
+// toShadowTopic convert Ditto topic to its corresponding device shadow topic and if its an update message.
+func (h *deviceHandler) toShadowTopic(topic *protocol.Topic, featureName string, value interface{}) (res string, update bool, shadowID string) <span class="cov8" title="1">{
+        target := topicUpdate
+        if topic.Action == protocol.ActionDelete &amp;&amp; h.isEntireShadow(value) </span><span class="cov8" title="1">{
+                target = topicDelete
+                update = false
+        }</span> else<span class="cov8" title="1"> {
+                update = true
+        }</span>
+        <span class="cov8" title="1">topicID := fmt.Sprintf("%s:%s", topic.Namespace, topic.EntityName)
+
+        if len(h.deviceID) == len(topicID) </span><span class="cov8" title="1">{
+                if featureName == "" </span><span class="cov8" title="1">{
+                        // Update root thing attributes.
+                        return fmt.Sprintf(topicRootShadow, h.deviceID, target), update, h.deviceID
+                }</span>
+                // Update root thing feature.
+                <span class="cov8" title="1">return fmt.Sprintf(topicNamedShadow, h.deviceID, featureName, target), update, featureName</span>
+        }
+        <span class="cov8" title="1">if featureName == "" </span><span class="cov8" title="1">{
+                // Update child thing attributes.
+                shadowID = topicID[len(h.deviceID)+1:]
+                return fmt.Sprintf(topicNamedShadow, h.deviceID, shadowID, target), update, shadowID
+        }</span>
+        // Update child thing feature.
+        <span class="cov8" title="1">shadowID = fmt.Sprintf("%s:%s", topicID[len(h.deviceID)+1:], featureName)
+        return fmt.Sprintf(topicNamedShadow, h.deviceID, shadowID, target), update, shadowID</span>
+}
+
+// isDittoRequest returns true if provided message is Ditto request to the connected device.
+func (h *deviceHandler) isDittoRequest(env *protocol.Envelope) bool <span class="cov8" title="1">{
+        id := fmt.Sprintf("%s:%s", env.Topic.Namespace, env.Topic.EntityName)
+        return env.Status == 0 &amp;&amp; env.Topic.Group == protocol.GroupThings &amp;&amp;
+                (id == h.deviceID || strings.HasPrefix(id, h.deviceID+":"))
+}</span>
+
+// isShadowMessage returns true if provided message is device twin/shadow request.
+func (h *deviceHandler) isShadowMessage(env *protocol.Envelope) bool <span class="cov8" title="1">{
+        topic := env.Topic
+        return h.isDittoRequest(env) &amp;&amp;
+                topic.Channel == protocol.ChannelTwin &amp;&amp; topic.Criterion == protocol.CriterionCommands &amp;&amp;
+                (topic.Action == protocol.ActionCreate || topic.Action == protocol.ActionModify ||
+                        topic.Action == protocol.ActionMerge || topic.Action == protocol.ActionDelete)
+}</span>
+
+// isEntireShadow returns true if provided value is intended to update the entire shadow.
+func (h *deviceHandler) isEntireShadow(value interface{}) bool <span class="cov8" title="1">{
+        if v, ok := value.(map[string]interface{}); ok </span><span class="cov8" title="1">{
+                return len(v) == 0
+        }</span>
+        <span class="cov8" title="1">return true</span>
+}
+
+// result function is used as a callback for search function.
+type result func(map[string]interface{})
+
+// search provided value for following JSON structure {"key":{}} and provide both maps to the result function.
+func search(key string, value interface{}, fn result) <span class="cov8" title="1">{
+        if v1, ok := value.(map[string]interface{}); ok </span><span class="cov8" title="1">{
+                if v2, ok := v1[key]; ok </span><span class="cov8" title="1">{
+                        if v3, ok := v2.(map[string]interface{}); ok </span><span class="cov8" title="1">{
+                                fn(v3)
+                        }</span> else<span class="cov8" title="1"> {
+                                fn(nil)
+                        }</span>
+                }
+        }
+}
+
+// integrate provided path to the provided value.
+func integrate(path []string, value interface{}) interface{} <span class="cov8" title="1">{
+        for i := len(path) - 1; i &gt;= 0; i-- </span><span class="cov8" title="1">{
+                if len(path[i]) &gt; 0 </span><span class="cov8" title="1">{
+                        value = map[string]interface{}{path[i]: value}
+                }</span>
+        }
+        <span class="cov8" title="1">return value</span>
+}
+
+// toShadowMessage convert Ditto data to device shadow message.
+func (h *deviceHandler) toShadowMessage(env *protocol.Envelope, featureName string, value interface{}) *message.Message <span class="cov8" title="1">{
+        topic, update, shadowID := h.toShadowTopic(env.Topic, featureName, value)
+
+        var payload message.Payload
+        if update </span><span class="cov8" title="1">{
+                value = h.mergeWithCurrentShadowState(shadowID, value, env)
+                // Adds shadow prefix infront: ["state", "reported"]
+                value = integrate([]string{valueStateTag, valueReportedTag}, value)
+                payload, _ = json.Marshal(value)
+        }</span>
+
+        <span class="cov8" title="1">h.Debug("Send message", map[string]interface{}{"topic": topic, "payload": string(payload)})
+
+        message := message.NewMessage(watermill.NewUUID(), payload)
+        message.SetContext(connector.SetTopicToCtx(message.Context(), topic))
+        return message</span>
+}
+
+func (h deviceHandler) mergeWithCurrentShadowState(featureName string, newState interface{}, envelope *protocol.Envelope) interface{} <span class="cov8" title="1">{
+        if envelope.Topic.Action != protocol.ActionModify </span><span class="cov8" title="1">{
+                return newState
+        }</span>
+
+        <span class="cov8" title="1">if h.shadowStateHolder == nil </span><span class="cov0" title="0">{
+                return newState
+        }</span>
+
+        <span class="cov8" title="1">currentState := h.shadowStateHolder.GetCurrentShadowState(featureName)
+        if currentState == nil </span><span class="cov8" title="1">{
+                return newState
+        }</span>
+
+        <span class="cov8" title="1">if subpath, ok := isSinglePropertyOrAttributeUpdate(envelope.Path); ok </span><span class="cov8" title="1">{
+                return mergeSubpaths(currentState, newState, strings.Split(subpath, "/"))
+        }</span>
+
+        <span class="cov8" title="1">return merge(currentState, newState)</span>
+}
+
+func isSinglePropertyOrAttributeUpdate(path string) (string, bool) <span class="cov8" title="1">{
+        if propertiesIndex := strings.Index(path, valuePropertiesTag); propertiesIndex &gt;= 0 </span><span class="cov8" title="1">{
+                return path[propertiesIndex+len(valuePropertiesTag):], true
+        }</span>
+
+        <span class="cov8" title="1">if attributesIndex := strings.Index(path, valueAttributesTag); attributesIndex &gt;= 0 </span><span class="cov8" title="1">{
+                return path[attributesIndex+len(valueAttributesTag):], true
+        }</span>
+
+        <span class="cov8" title="1">return "", false</span>
+}
+
+func mergeSubpaths(currentState interface{}, newState interface{}, propertyPath []string) interface{} <span class="cov8" title="1">{
+        currentStateMap, isCurrentStateMap := currentState.(map[string]interface{})
+        newStateMap, isNewStateMap := newState.(map[string]interface{})
+
+        if !isCurrentStateMap || !isNewStateMap </span><span class="cov8" title="1">{
+                return newState
+        }</span>
+
+        <span class="cov8" title="1">if len(propertyPath) == 0 </span><span class="cov8" title="1">{
+                return merge(currentState, newState)
+        }</span>
+
+        <span class="cov8" title="1">propertyName := propertyPath[0]
+
+        if len(propertyName) == 0 </span><span class="cov8" title="1">{
+                return mergeSubpaths(currentState, newState, propertyPath[1:])
+        }</span>
+
+        <span class="cov8" title="1">newStateMap[propertyName] = mergeSubpaths(currentStateMap[propertyName], newStateMap[propertyName], propertyPath[1:])
+
+        return newStateMap</span>
+
+}
+
+func merge(currentState interface{}, newState interface{}) interface{} <span class="cov8" title="1">{
+        newState = mergeAsMaps(currentState, newState)
+        newState = mergeAsArrays(currentState, newState)
+
+        return newState
+}</span>
+
+func mergeAsMaps(currentState interface{}, newState interface{}) interface{} <span class="cov8" title="1">{
+        currentStateMap, isCurrentStateMap := currentState.(map[string]interface{})
+        newStateMap, isNewStateMap := newState.(map[string]interface{})
+
+        if !isCurrentStateMap || !isNewStateMap </span><span class="cov8" title="1">{
+                return newState
+        }</span>
+        <span class="cov8" title="1">for key, currentValue := range currentStateMap </span><span class="cov8" title="1">{
+                if newValue, exists := newStateMap[key]; !exists </span><span class="cov8" title="1">{
+                        newStateMap[key] = nil
+                }</span> else<span class="cov8" title="1"> {
+                        newStateMap[key] = merge(currentValue, newValue)
+                }</span>
+        }
+
+        <span class="cov8" title="1">return newStateMap</span>
+}
+
+func mergeAsArrays(currentState interface{}, newState interface{}) interface{} <span class="cov8" title="1">{
+        currentStateArray, isCurrentStateArray := currentState.([]interface{})
+        newStateArray, isNewStateArray := newState.([]interface{})
+
+        if !isCurrentStateArray || !isNewStateArray </span><span class="cov8" title="1">{
+                return newState
+        }</span>
+
+        <span class="cov8" title="1">for i := 0; i &lt; len(newStateArray) &amp;&amp; i &lt; len(currentStateArray); i++ </span><span class="cov8" title="1">{
+                newStateArray[i] = merge(currentStateArray[i], newStateArray[i])
+        }</span>
+        <span class="cov8" title="1">return newStateArray</span>
+}
+
+// getFeatureProperties return all feature properties, including the definition.
+func (h *deviceHandler) getFeatureProperties(obj interface{}) (interface{}, bool) <span class="cov8" title="1">{
+        res := map[string]interface{}{}
+        if feature, ok := obj.(map[string]interface{}); ok </span><span class="cov8" title="1">{
+                if pObj, ok := feature[valuePropertiesTag]; ok </span><span class="cov8" title="1">{
+                        if properties, ok := pObj.(map[string]interface{}); ok </span><span class="cov8" title="1">{
+                                res = properties
+                        }</span>
+                }
+
+                <span class="cov8" title="1">if dObj, ok := feature[valueDefinitionTag]; ok </span><span class="cov8" title="1">{
+                        res[valueDefinitionTag] = dObj
+                }</span>
+        }
+        <span class="cov8" title="1">return res, len(res) &gt; 0</span>
+}
+
+// filterPayload removes the matched paths of provided JSON data.
+func (h *deviceHandler) filterPayload(data interface{}) interface{} <span class="cov8" title="1">{
+        if len(h.payloadFilters) &gt; 0 </span><span class="cov8" title="1">{
+                if rem, value := h._filterPayload("", data); !rem </span><span class="cov8" title="1">{
+                        return value
+                }</span>
+                <span class="cov8" title="1">return nil</span>
+        }
+        <span class="cov8" title="1">return data</span>
+}
+
+// _filterPayload removes the matched paths of provided JSON data. This function will be called recursively.
+func (h *deviceHandler) _filterPayload(path string, data interface{}) (bool, interface{}) <span class="cov8" title="1">{
+        if mData, ok := data.(map[string]interface{}); ok </span><span class="cov8" title="1">{
+                for name, value := range mData </span><span class="cov8" title="1">{
+                        rem, val := h._filterPayload(fmt.Sprintf("%s/%s", path, name), value)
+                        if rem </span><span class="cov8" title="1">{
+                                delete(mData, name)
+                        }</span> else<span class="cov8" title="1"> {
+                                mData[name] = val
+                        }</span>
+                }
+                <span class="cov8" title="1">return len(mData) == 0, data</span>
+        } else<span class="cov8" title="1"> if aData, ok := data.([]interface{}); ok </span><span class="cov8" title="1">{
+                for index := len(aData) - 1; index &gt;= 0; index-- </span><span class="cov8" title="1">{
+                        rem, val := h._filterPayload(fmt.Sprintf("%s/%d", path, index), aData[index])
+                        if rem </span><span class="cov8" title="1">{
+                                aData = append(aData[:index], aData[index+1:]...)
+                        }</span> else<span class="cov8" title="1"> {
+                                aData[index] = val
+                        }</span>
+                }
+                <span class="cov8" title="1">return len(aData) == 0, aData</span>
+        }
+
+        <span class="cov8" title="1">h.Debug("Found JSON path", map[string]interface{}{"path": path})
+        for _, filter := range h.payloadFilters </span><span class="cov8" title="1">{
+                if filter.MatchString(path) </span><span class="cov8" title="1">{
+                        h.Debug("Excluded JSON path", map[string]interface{}{"path": path})
+                        return true, data
+                }</span>
+        }
+        <span class="cov8" title="1">return false, data</span>
+}
+
+// toShadowMessage convert Ditto message to device shadow message if needed.
+func (h *deviceHandler) toShadowMessages(env *protocol.Envelope) ([]*message.Message, bool) <span class="cov8" title="1">{
+        messages := []*message.Message{}
+        if h.isShadowMessage(env) </span><span class="cov8" title="1">{
+                if h.topicFilter != nil &amp;&amp; h.topicFilter.MatchString(env.Topic.String()) </span><span class="cov8" title="1">{
+                        h.Debug("Excluded message with topic", map[string]interface{}{"topic": env.Topic.String()})
+                        return messages, true
+                }</span>
+
+                <span class="cov8" title="1">value := integrate(strings.Split(env.Path, "/"), env.Value)
+                value = h.filterPayload(value)
+                if value == nil </span><span class="cov8" title="1">{
+                        return messages, true
+                }</span>
+
+                // Prepare update messages for found attributes.
+                <span class="cov8" title="1">search(valueAttributesTag, value, func(attributes map[string]interface{}) </span><span class="cov8" title="1">{
+                        messages = append(messages, h.toShadowMessage(env, "", attributes))
+                }</span>)
+
+                // Prepare update messages for every found feature.
+                <span class="cov8" title="1">search(valueFeaturesTag, value, func(features map[string]interface{}) </span><span class="cov8" title="1">{
+                        for featureName, feature := range features </span><span class="cov8" title="1">{
+                                if feature == nil </span><span class="cov8" title="1">{
+                                        messages = append(messages, h.toShadowMessage(env, featureName, nil))
+                                }</span> else<span class="cov8" title="1"> if properties, ok := h.getFeatureProperties(feature); ok </span><span class="cov8" title="1">{
+                                        messages = append(messages, h.toShadowMessage(env, featureName, properties))
+                                }</span>
+                        }
+                })
+
+                <span class="cov8" title="1">return messages, true</span>
+        }
+        <span class="cov8" title="1">return messages, false</span>
+}
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">// Copyright (c) 2023 Contributors to the Eclipse Foundation
+//
+// See the NOTICE file(s) distributed with this work for additional
+// information regarding copyright ownership.
+//
+// This program and the accompanying materials are made available under the
+// terms of the Eclipse Public License 2.0 which is available at
+// https://www.eclipse.org/legal/epl-2.0, or the Apache License, Version 2.0
+// which is available at https://www.apache.org/licenses/LICENSE-2.0.
+//
+// SPDX-License-Identifier: EPL-2.0 OR Apache-2.0
+
+package state
+
+import (
+        "encoding/json"
+        "errors"
+        "fmt"
+        "strings"
+
+        "github.com/eclipse-kanto/aws-connector/config"
+        "github.com/eclipse-kanto/aws-connector/routing/message/handlers"
+
+        "github.com/ThreeDotsLabs/watermill"
+        "github.com/ThreeDotsLabs/watermill/message"
+        "github.com/eclipse-kanto/suite-connector/connector"
+)
+
+const topicBaseTemplate = "$aws/things/%s/shadow"
+const updateSuffix = "/update/accepted"
+const deleteSuffix = "/delete/accepted"
+const namedShadowAdditionTopicTemplate = "/name/+"
+
+var shadows = make(map[string]interface{})
+
+type shadowStateHandler struct {
+        tenantID string
+        deviceID string
+        logger   watermill.LoggerAdapter
+        topics   string
+}
+
+// CreateDefaultShadowStateHandler instantiates a new shadow state handler that
+// receives update and delete accepted messages from aws and keeps track of the last known shadow state
+func CreateDefaultShadowStateHandler() handlers.MessageHandler <span class="cov8" title="1">{
+        return &amp;shadowStateHandler{}
+}</span>
+
+// Init gets the device ID that is needed to build the topics AWS IoT Hub to subscribe to.
+func (h *shadowStateHandler) Init(settings *config.CloudSettings, logger watermill.LoggerAdapter) error <span class="cov8" title="1">{
+        h.tenantID = settings.TenantID
+        h.deviceID = settings.DeviceID
+        h.logger = logger
+
+        topicBase := fmt.Sprintf(topicBaseTemplate, settings.DeviceID)
+        rootShadowUpdatedTopic := fmt.Sprint(topicBase, updateSuffix)
+        rootShadowDeletedTopic := fmt.Sprint(topicBase, deleteSuffix)
+        childShadowUpdatedTopic := fmt.Sprint(topicBase, namedShadowAdditionTopicTemplate, updateSuffix)
+        childShadowDeletedTopic := fmt.Sprint(topicBase, namedShadowAdditionTopicTemplate, deleteSuffix)
+
+        h.topics = strings.Join([]string{rootShadowUpdatedTopic, rootShadowDeletedTopic, childShadowUpdatedTopic, childShadowDeletedTopic}, ",")
+
+        return nil
+}</span>
+
+// HandleMessage processes an AWS shadow update/accepted or delete/accepted message.
+// In case of update/accepted the current state of the shadow is replaced with the new one.
+// In case of update/deleted the shadow state is deleted.
+// This handler provides no messages and returns nil value for the message.Message array.
+func (h *shadowStateHandler) HandleMessage(message *message.Message) ([]*message.Message, error) <span class="cov8" title="1">{
+        topic, ok := connector.TopicFromCtx(message.Context())
+
+        if !ok </span><span class="cov8" title="1">{
+                h.debug("topic missing", nil)
+                return nil, errors.New("No topic in context")
+        }</span>
+        <span class="cov8" title="1">shadowID := h.getShadowID(topic)
+
+        if strings.HasSuffix(topic, "/delete/accepted") </span><span class="cov8" title="1">{
+                delete(shadows, shadowID)
+                return nil, nil
+        }</span>
+
+        <span class="cov8" title="1">var payload interface{}
+        if err := json.Unmarshal(message.Payload, &amp;payload); err != nil </span><span class="cov8" title="1">{
+                h.debug("Could not parse message.", map[string]interface{}{"payload": string(message.Payload)})
+                return nil, errors.New("Invalid json payload")
+        }</span>
+
+        <span class="cov8" title="1">reported, found := getReportedState(payload)
+        if !found </span><span class="cov8" title="1">{
+                h.debug("Reported state missing", map[string]interface{}{"payload": string(message.Payload)})
+                return nil, errors.New("Invalid Payload structure")
+        }</span>
+
+        <span class="cov8" title="1">shadows[shadowID] = reported
+
+        return nil, nil</span>
+}
+
+func getReportedState(payload interface{}) (interface{}, bool) <span class="cov8" title="1">{
+        state, found := find("state", payload)
+        if !found </span><span class="cov8" title="1">{
+                return nil, false
+        }</span>
+
+        <span class="cov8" title="1">return find("reported", state)</span>
+}
+
+func find(name string, values interface{}) (interface{}, bool) <span class="cov8" title="1">{
+        valuesMap, ok := values.(map[string]interface{})
+        if !ok </span><span class="cov8" title="1">{
+                return nil, false
+        }</span>
+
+        <span class="cov8" title="1">result, found := valuesMap[name]
+
+        if !found || result == nil </span><span class="cov8" title="1">{
+                return nil, false
+        }</span>
+
+        <span class="cov8" title="1">return result, true</span>
+}
+
+func (h shadowStateHandler) getShadowID(topic string) string <span class="cov8" title="1">{
+        const shadowIDIndex = 5
+
+        if !strings.Contains(topic, "/name/") </span><span class="cov8" title="1">{
+                return h.deviceID
+        }</span>
+
+        <span class="cov8" title="1">return strings.Split(topic, "/")[shadowIDIndex]</span>
+}
+
+// Name returns the name of the message handler.
+func (h shadowStateHandler) Name() string <span class="cov8" title="1">{
+        return "shadow_state_handler"
+}</span>
+
+// Topics returns a comma separated list of AWS topics to subscribe to.
+func (h shadowStateHandler) Topics() string <span class="cov8" title="1">{
+        return h.topics
+}</span>
+
+// GetCurrentShadowState returns the last known state of the shadow with the given id.
+// The root shadow state is kept under &lt;DEVICVE_ID&gt;.
+// If no shadow state for the given id is available a nil value is returned.
+func (h shadowStateHandler) GetCurrentShadowState(shadowID string) interface{} <span class="cov8" title="1">{
+        return shadows[shadowID]
+}</span>
+
+func (h *shadowStateHandler) debug(msg string, fields map[string]interface{}) <span class="cov8" title="1">{
+        logFields := watermill.LogFields{"handler_name": h.Name()}
+        for k, v := range fields </span><span class="cov8" title="1">{
+                logFields[k] = v
+        }</span>
+        <span class="cov8" title="1">h.logger.Debug(msg, logFields)</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
